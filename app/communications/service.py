@@ -83,6 +83,29 @@ def send_manager_invite_email(
     )
     return sent
 
+def send_password_reset_sms(phone:str, temp_password:str) -> bool:
+    """called by auth.service.reset_password(). True if the provider accepted the message"""
+    message=f"Your Routify password has been reset. Your new temp password is: {temp_password}"
+    error_detail = None
+    try:
+        send_sms(phone, message)
+        sent = True 
+    except Exception as e:
+        sent = False
+        error_detail = f"{type(e).__name__}: {str(e)[:150]}"  # Capture the exception type and first 150 characters of the message
+
+    #Security : Never log the real text: it contains the temp password
+    _log_notification(
+        recipient=phone,
+        channel="sms",
+        message="Password Reset SMS",
+        status="sent" if sent else "failed",
+        provider="africas_talking",
+        error=error_detail,
+    )
+    return sent
+
+
 def notify_trip_started(trip, manager_phone:str) -> None:
     """called by trips.service.start_trip()"""
     message = f"Trip #{trip.id} started (truck #{trip.truck.id}, driver #{trip.driver.id})."
