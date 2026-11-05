@@ -4,14 +4,29 @@ from app.communications.models import NotificationLog, TruckIssue, utcnow
 from app.communications.providers.sms_provider import send_sms
 from app.communications.providers.mail_provider import send_email
 
-def _log_notification(recipient, channel,message,status,trip_id=None): 
+def _log_notification(
+        recipient: str,
+        channel: str,
+        message: str,
+        status: str,
+        trip_id: int=None,
+        provider: str=None, 
+        error: str=None,
+    ): 
+
+    """
+     Internal helper to write notification logs with provider and error details. 
+     This is to allow clear operational diagnostics in case of external dependency failures.
+    """
 
     log = NotificationLog(
         trip_id=trip_id,
         recipient=recipient,
         channel=channel,
-        status=status,
         message=message,
+        provider=provider,
+        error=error,
+        status=status,
         sent_at=utcnow(),
     )
     db.session.add(log)
