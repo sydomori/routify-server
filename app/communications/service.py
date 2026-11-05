@@ -180,11 +180,20 @@ def report_issue(
 
     return issue
 
-def resolve_issue(issue_id:int) -> TruckIssue:
-    issue = TruckIssue.query.get_or_404(issue_id)
+def resolve_issue(issue_id:int, requesting_manager_id:int) -> TruckIssue:
+    issue = db.session.get(TruckIssue, issue_id) or TruckIssue.query.get_or_404(issue_id)
     issue.status = "resolved"
     issue.resolved_at = utcnow()
     db.session.commit()
+
+    audit_service.record(
+        actor_id=requesting_manager_id,
+        action="issue.resolve",
+        entity_type="TruckIssue",
+        entity_id=issue.id,
+        outcome="success",
+    )
+
     return issue
 
 def list_issues(
