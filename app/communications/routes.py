@@ -23,7 +23,7 @@ def create_issue():
     except ValidationError as err:
         return jsonify({"error": err.messages}), 400
 
-    driver_id = get_jwt_identity()
+    driver_id = int(get_jwt_identity())
 
     manager_phone = get_manager_phone(truck_id=data["truck_id"])
 
