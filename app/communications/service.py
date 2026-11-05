@@ -3,7 +3,7 @@ from app.extensions import db
 from app.communications.models import NotificationLog, TruckIssue, utcnow
 from app.communications.providers.sms_provider import send_sms
 from app.communications.providers.mail_provider import send_email
-
+import app.audit.service as audit_service
 def _log_notification(
         recipient: str,
         channel: str,
@@ -162,12 +162,21 @@ def report_issue(
     db.session.add(issue)
     db.session.commit()
 
+    audit_service.record(
+        actor_id=driver_id,
+        action="report_issue",
+        entity_type="TruckIssue",
+        entity_id=issue.id,
+        outcome="success",
+    )
+
     message = f"Truck #{truck_id} issue reported ({type}): {description}"
     try:
         send_sms(manager_phone, message)
-        _log_notification(manager_phone, "sms", message, "sent")
-    except Exception:
-        _log_notification(manager_phone, "sms", message, "failed")
+        _log_notification(manager_phone, "sms", message, "sent", provider="africas_talking")
+    except Exception as e:
+        error_detail = f"{type(e).__name__}: {str(e)[:150]}"
+        _log_notification(manager_phone, "sms", message, "failed", provider="africas_talking", error=error_detail)
 
     return issue
 
