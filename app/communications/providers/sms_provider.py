@@ -16,6 +16,7 @@ def send_sms(to: str, message: str) -> None:
             "message": message,
         },
         impersonate="chrome",
+        timeout = 5, # Request times out after 5 seconds in case of latency or network issues. This is to prevent the application from hanging indefinitely.
     )
     data = response.json()
     recipients = data.get("SMSMessageData", {}).get("Recipients", [])
