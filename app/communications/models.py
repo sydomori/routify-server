@@ -12,6 +12,16 @@ class NotificationLog(db.Model):
     recipient = db.Column(db.String, nullable=False)
     channel = db.Column(db.String, nullable=False)
     message = db.Column(db.Text, nullable=False)
+
+    """
+     Added as per NRF-REL-04:
+     External dependency isolation: attempted external actions must record the provider
+     to allow clear operational diagnostics.
+     Failure details are also recorded for safe diagnostics.
+    """
+    provider = db.Column(db.String, nullable=True)
+    error = db.Column(db.Text, nullable=True)
+    
     status = db.Column(db.String, nullable=False, default="sent")
     sent_at = db.Column(db.DateTime, default=utcnow)
 
