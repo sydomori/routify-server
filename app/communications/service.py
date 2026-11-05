@@ -111,9 +111,10 @@ def notify_trip_started(trip, manager_phone:str) -> None:
     message = f"Trip #{trip.id} started (truck #{trip.truck.id}, driver #{trip.driver.id})."
     try:
         send_sms(manager_phone, message)
-        _log_notification(manager_phone, "sms", message, "sent", trip.id)
-    except Exception:
-        _log_notification(manager_phone, "sms", message, "failed", trip.id)
+        _log_notification(manager_phone, "sms", message, "sent", trip_id=trip.id, provider="africas_talking")
+    except Exception as e:
+        error_detail = f"{type(e).__name__}: {str(e)[:150]}"
+        _log_notification(manager_phone, "sms", message, "failed", trip_id=trip.id, provider="africas_talking",error=error_detail)
 
 
 def notify_trip_ended(trip, manager_phone:str) -> None:
@@ -122,9 +123,10 @@ def notify_trip_ended(trip, manager_phone:str) -> None:
 
     try:
         send_sms(manager_phone, message)
-        _log_notification(manager_phone, "sms", message, "sent", trip.id)
-    except Exception:
-        _log_notification(manager_phone, "sms", message, "failed", trip.id)
+        _log_notification(manager_phone, "sms", message, "sent", trip_id=trip.id, provider="africas_talking")
+    except Exception as e:
+        error_detail = f"{type(e).__name__}: {str(e)[:150]}"
+        _log_notification(manager_phone, "sms", message, "failed", trip_id=trip.id, provider="africas_talking",error=error_detail)
 
 
 def notify_manager_documents_pending(
@@ -136,9 +138,10 @@ def notify_manager_documents_pending(
 
     try:
         send_sms(manager_phone, message)
-        _log_notification(manager_phone, "sms", message, "sent")
-    except Exception:
-        _log_notification(manager_phone, "sms", message, "failed")
+        _log_notification(manager_phone, "sms", message, "sent", provider="africas_talking")
+    except Exception as e:
+        error_detail = f"{type(e).__name__}: {str(e)[:150]}"
+        _log_notification(manager_phone, "sms", message, "failed", provider="africas_talking", error=error_detail)
 
 def report_issue(
     truck_id:int,
