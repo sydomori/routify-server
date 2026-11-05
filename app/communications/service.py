@@ -36,37 +36,51 @@ def _log_notification(
 def send_onboarding_sms(
     phone:str,
     temp_password:str
-) -> None:
+) -> bool:
     """called by auth.service.onboard_driver(). True if the provider accepted the message"""
     message=f"Welcome to Routify. Your temp password is: {temp_password}"
+    error_detail = None
     try:
         send_sms(phone, message)
         sent = True 
-    except Exception:
+    except Exception as e:
         sent = False
+        error_detail = f"{type(e).__name__}: {str(e)[:150]}"  # Capture the exception type and first 150 characters of the message
 
     #Security : Never log the real text: it contains the temp password
-    _log_notification(phone, "sms", "Onboarding SMS" , "sent" if sent else "failed")
-
+    _log_notification(
+        recipient=phone,
+        channel="sms",
+        message="Onboarding SMS",
+        status="sent" if sent else "failed",
+        provider="africas_talking",
+        error=error_detail,
+    )
     return sent
 
 def send_manager_invite_email(
     user,
     invite_link:str
-) -> None:
-    """called by auth.service.onboard_manager(). True if the email was accepted for delivery"""
+) -> bool:
+    """called by auth.service.onboard_manager(). True if the provider accepted the message"""
     subject = "You've been invited to Routify"
-    body = f"Hi {user.name}, set up your manager account here: {invite_link}"
-
+    body = f"Hello {user.name},\n\nYou have been invited to join Routify as a manager. Please use the following link to set up your account:\n\n{invite_link}\n\nBest regards,\nThe Routify Team"
+    error_detail = None
     try:
         send_email(user.email, subject, body)
-        sent = True
-    except Exception:
+        sent = True 
+    except Exception as e:
         sent = False
+        error_detail = f"{type(e).__name__}: {str(e)[:150]}"  # Capture the exception type and first 150 characters of the message
 
-    # THe link carries a signed token, so it is never logged either
-    _log_notification(user.email,"email", "Manager invite email", "sent" if sent else "failed")
-
+    _log_notification(
+        recipient=user.email,
+        channel="email",
+        message="Manager Invitation Email",
+        status="sent" if sent else "failed",
+        provider="flask_mail",
+        error=error_detail,
+    )
     return sent
 
 def notify_trip_started(trip, manager_phone:str) -> None:
