@@ -51,7 +51,9 @@ def get_issues():
 @jwt_required()
 @role_required("manager")
 def resolve_issue(issue_id):
-    issue = service.resolve_issue(issue_id)
+    # extract manager id as an integer from JWT to pass to service.resolve_issue for audit logging
+    manager_id = int(get_jwt_identity())
+    issue = service.resolve_issue(issue_id, requesting_manager_id=manager_id)
     return jsonify(issue_schema.dump(issue)), 200
 
 @communications_bp.get("/logs")
