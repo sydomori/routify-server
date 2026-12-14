@@ -30,7 +30,7 @@ def create_issue():
     issue = service.report_issue(
         truck_id=data["truck_id"],
         driver_id=driver_id,
-        type=data["type"],
+        issue_type=data["issue_type"],
         description=data["description"],
         manager_phone=manager_phone,
     )
