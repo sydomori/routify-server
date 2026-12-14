@@ -4,6 +4,7 @@ from app.communications.models import NotificationLog, TruckIssue, utcnow
 from app.communications.providers.sms_provider import send_sms
 from app.communications.providers.mail_provider import send_email
 import app.audit.service as audit_service
+from app.audit import actions
 def _log_notification(
         recipient: str,
         channel: str,
@@ -146,7 +147,7 @@ def notify_manager_documents_pending(
 def report_issue(
     truck_id:int,
     driver_id:int,
-    type: str,
+    issue_type: str,
     description:str,
     manager_phone:str
 ) -> TruckIssue:
@@ -154,7 +155,7 @@ def report_issue(
     issue = TruckIssue(
         truck_id=truck_id,
         driver_id=driver_id,
-        type=type,
+        issue_type=issue_type,
         description=description,
         status="open",
         reported_at=utcnow(),
@@ -164,13 +165,13 @@ def report_issue(
 
     audit_service.record(
         actor_id=driver_id,
-        action="report_issue",
+        action=actions.ISSUE_REPORT,
         entity_type="TruckIssue",
         entity_id=issue.id,
         outcome="success",
     )
 
-    message = f"Truck #{truck_id} issue reported ({type}): {description}"
+    message = f"Truck #{truck_id} issue reported ({issue_type}): {description}"
     try:
         send_sms(manager_phone, message)
         _log_notification(manager_phone, "sms", message, "sent", provider="africas_talking")
@@ -188,7 +189,7 @@ def resolve_issue(issue_id:int, requesting_manager_id:int) -> TruckIssue:
 
     audit_service.record(
         actor_id=requesting_manager_id,
-        action="issue.resolve",
+        action=actions.ISSUE_RESOLVE,
         entity_type="TruckIssue",
         entity_id=issue.id,
         outcome="success",

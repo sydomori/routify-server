@@ -35,11 +35,11 @@ class TruckIssue(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     truck_id = db.Column(db.Integer, db.ForeignKey("trucks.id"), nullable=False)
     driver_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
-    type = db.Column(db.String, nullable=False)          # "fuel" | "mechanical" | "accident" | "other"
+    issue_type = db.Column(db.String, nullable=False)          # "fuel" | "mechanical" | "accident" | "other"
     description = db.Column(db.Text, nullable=True)
     status = db.Column(db.String, nullable=False, default="open")  # "open" | "resolved"
     reported_at = db.Column(db.DateTime(timezone=True), default=utcnow)
     resolved_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
     def __repr__(self):
-        return f"<TruckIssue {self.id} {self.type} {self.status}>"
+        return f"<TruckIssue {self.id} {self.issue_type} {self.status}>"

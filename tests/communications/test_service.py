@@ -1,6 +1,8 @@
 from types import SimpleNamespace
+from app.audit import actions
 from app.communications import service
 from app.communications.models import NotificationLog, TruckIssue
+from tests.conftest import audit_rows
 
 def test_report_issue_persists_even_when_sms_fails(app, db, monkeypatch):
     """The spec's explicit rule: 'The TruckIssue itself is created even if
@@ -16,7 +18,7 @@ def test_report_issue_persists_even_when_sms_fails(app, db, monkeypatch):
     issue = service.report_issue(
         truck_id=1,
         driver_id=2,
-        type="fuel",
+        issue_type="fuel",
         description="Tank low on the A2 route",
         manager_phone="+254700000000",
     )
@@ -56,26 +58,25 @@ def test_send_manager_invite_email_never_raises_on_provider_failure(app, db, mon
 
 
 def test_resolve_issue_transitions_status_and_sets_resolved_at(app, db):
-    issue = TruckIssue(truck_id=1, driver_id=2, type="mechanical", status="open")
+    issue = TruckIssue(truck_id=1, driver_id=2, issue_type="mechanical", status="open")
     db.session.add(issue)
     db.session.commit()
 
-    resolved = service.resolve_issue(issue.id)
-
+    resolved = service.resolve_issue(issue.id, requesting_manager_id=1)    
     assert resolved.status == "resolved"
     assert resolved.resolved_at is not None
 
 
 def test_list_issues_filters_by_status_and_truck_id(app, db):
     db.session.add_all([
-        TruckIssue(truck_id=1, driver_id=2, type="fuel", status="open"),
-        TruckIssue(truck_id=1, driver_id=2, type="mechanical", status="resolved"),
-        TruckIssue(truck_id=2, driver_id=3, type="fuel", status="open"),
+        TruckIssue(truck_id=1, driver_id=2, issue_type="fuel", status="open"),
+        TruckIssue(truck_id=1, driver_id=2, issue_type="mechanical", status="resolved"),
+        TruckIssue(truck_id=2, driver_id=3, issue_type="fuel", status="open"),
     ])
     db.session.commit()
 
     open_on_truck_1 = service.list_issues(status="open", truck_id=1)
 
     assert len(open_on_truck_1) == 1
-    assert open_on_truck_1[0].type == "fuel"
+    assert open_on_truck_1[0].issue_type == "fuel"
     assert open_on_truck_1[0].truck_id == 1
