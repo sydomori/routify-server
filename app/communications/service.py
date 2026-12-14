@@ -3,15 +3,31 @@ from app.extensions import db
 from app.communications.models import NotificationLog, TruckIssue, utcnow
 from app.communications.providers.sms_provider import send_sms
 from app.communications.providers.mail_provider import send_email
+import app.audit.service as audit_service
+from app.audit import actions
+def _log_notification(
+        recipient: str,
+        channel: str,
+        message: str,
+        status: str,
+        trip_id: int=None,
+        provider: str=None, 
+        error: str=None,
+    ): 
 
-def _log_notification(recipient, channel,message,status,trip_id=None): 
+    """
+     Internal helper to write notification logs with provider and error details. 
+     This is to allow clear operational diagnostics in case of external dependency failures.
+    """
 
     log = NotificationLog(
         trip_id=trip_id,
         recipient=recipient,
         channel=channel,
-        status=status,
         message=message,
+        provider=provider,
+        error=error,
+        status=status,
         sent_at=utcnow(),
     )
     db.session.add(log)
@@ -21,47 +37,85 @@ def _log_notification(recipient, channel,message,status,trip_id=None):
 def send_onboarding_sms(
     phone:str,
     temp_password:str
-) -> None:
+) -> bool:
     """called by auth.service.onboard_driver(). True if the provider accepted the message"""
     message=f"Welcome to Routify. Your temp password is: {temp_password}"
+    error_detail = None
     try:
         send_sms(phone, message)
         sent = True 
-    except Exception:
+    except Exception as e:
         sent = False
+        error_detail = f"{type(e).__name__}: {str(e)[:150]}"  # Capture the exception type and first 150 characters of the message
 
     #Security : Never log the real text: it contains the temp password
-    _log_notification(phone, "sms", "Onboarding SMS" , "sent" if sent else "failed")
-
+    _log_notification(
+        recipient=phone,
+        channel="sms",
+        message="Onboarding SMS",
+        status="sent" if sent else "failed",
+        provider="africas_talking",
+        error=error_detail,
+    )
     return sent
 
 def send_manager_invite_email(
     user,
     invite_link:str
-) -> None:
-    """called by auth.service.onboard_manager(). True if the email was accepted for delivery"""
+) -> bool:
+    """called by auth.service.onboard_manager(). True if the provider accepted the message"""
     subject = "You've been invited to Routify"
-    body = f"Hi {user.name}, set up your manager account here: {invite_link}"
-
+    body = f"Hello {user.name},\n\nYou have been invited to join Routify as a manager. Please use the following link to set up your account:\n\n{invite_link}\n\nBest regards,\nThe Routify Team"
+    error_detail = None
     try:
         send_email(user.email, subject, body)
-        sent = True
-    except Exception:
+        sent = True 
+    except Exception as e:
         sent = False
+        error_detail = f"{type(e).__name__}: {str(e)[:150]}"  # Capture the exception type and first 150 characters of the message
 
-    # THe link carries a signed token, so it is never logged either
-    _log_notification(user.email,"email", "Manager invite email", "sent" if sent else "failed")
-
+    _log_notification(
+        recipient=user.email,
+        channel="email",
+        message="Manager Invitation Email",
+        status="sent" if sent else "failed",
+        provider="flask_mail",
+        error=error_detail,
+    )
     return sent
+
+def send_password_reset_sms(phone:str, temp_password:str) -> bool:
+    """called by auth.service.reset_password(). True if the provider accepted the message"""
+    message=f"Your Routify password has been reset. Your new temp password is: {temp_password}"
+    error_detail = None
+    try:
+        send_sms(phone, message)
+        sent = True 
+    except Exception as e:
+        sent = False
+        error_detail = f"{type(e).__name__}: {str(e)[:150]}"  # Capture the exception type and first 150 characters of the message
+
+    #Security : Never log the real text: it contains the temp password
+    _log_notification(
+        recipient=phone,
+        channel="sms",
+        message="Password Reset SMS",
+        status="sent" if sent else "failed",
+        provider="africas_talking",
+        error=error_detail,
+    )
+    return sent
+
 
 def notify_trip_started(trip, manager_phone:str) -> None:
     """called by trips.service.start_trip()"""
     message = f"Trip #{trip.id} started (truck #{trip.truck.id}, driver #{trip.driver.id})."
     try:
         send_sms(manager_phone, message)
-        _log_notification(manager_phone, "sms", message, "sent", trip.id)
-    except Exception:
-        _log_notification(manager_phone, "sms", message, "failed", trip.id)
+        _log_notification(manager_phone, "sms", message, "sent", trip_id=trip.id, provider="africas_talking")
+    except Exception as e:
+        error_detail = f"{type(e).__name__}: {str(e)[:150]}"
+        _log_notification(manager_phone, "sms", message, "failed", trip_id=trip.id, provider="africas_talking",error=error_detail)
 
 
 def notify_trip_ended(trip, manager_phone:str) -> None:
@@ -70,9 +124,10 @@ def notify_trip_ended(trip, manager_phone:str) -> None:
 
     try:
         send_sms(manager_phone, message)
-        _log_notification(manager_phone, "sms", message, "sent", trip.id)
-    except Exception:
-        _log_notification(manager_phone, "sms", message, "failed", trip.id)
+        _log_notification(manager_phone, "sms", message, "sent", trip_id=trip.id, provider="africas_talking")
+    except Exception as e:
+        error_detail = f"{type(e).__name__}: {str(e)[:150]}"
+        _log_notification(manager_phone, "sms", message, "failed", trip_id=trip.id, provider="africas_talking",error=error_detail)
 
 
 def notify_manager_documents_pending(
@@ -84,14 +139,15 @@ def notify_manager_documents_pending(
 
     try:
         send_sms(manager_phone, message)
-        _log_notification(manager_phone, "sms", message, "sent")
-    except Exception:
-        _log_notification(manager_phone, "sms", message, "failed")
+        _log_notification(manager_phone, "sms", message, "sent", provider="africas_talking")
+    except Exception as e:
+        error_detail = f"{type(e).__name__}: {str(e)[:150]}"
+        _log_notification(manager_phone, "sms", message, "failed", provider="africas_talking", error=error_detail)
 
 def report_issue(
     truck_id:int,
     driver_id:int,
-    type: str,
+    issue_type: str,
     description:str,
     manager_phone:str
 ) -> TruckIssue:
@@ -99,7 +155,7 @@ def report_issue(
     issue = TruckIssue(
         truck_id=truck_id,
         driver_id=driver_id,
-        type=type,
+        issue_type=issue_type,
         description=description,
         status="open",
         reported_at=utcnow(),
@@ -107,20 +163,38 @@ def report_issue(
     db.session.add(issue)
     db.session.commit()
 
-    message = f"Truck #{truck_id} issue reported ({type}): {description}"
+    audit_service.record(
+        actor_id=driver_id,
+        action=actions.ISSUE_REPORT,
+        entity_type="TruckIssue",
+        entity_id=issue.id,
+        outcome="success",
+    )
+
+    message = f"Truck #{truck_id} issue reported ({issue_type}): {description}"
     try:
         send_sms(manager_phone, message)
-        _log_notification(manager_phone, "sms", message, "sent")
-    except Exception:
-        _log_notification(manager_phone, "sms", message, "failed")
+        _log_notification(manager_phone, "sms", message, "sent", provider="africas_talking")
+    except Exception as e:
+        error_detail = f"{type(e).__name__}: {str(e)[:150]}"
+        _log_notification(manager_phone, "sms", message, "failed", provider="africas_talking", error=error_detail)
 
     return issue
 
-def resolve_issue(issue_id:int) -> TruckIssue:
-    issue = TruckIssue.query.get_or_404(issue_id)
+def resolve_issue(issue_id:int, requesting_manager_id:int) -> TruckIssue:
+    issue = db.session.get(TruckIssue, issue_id) or TruckIssue.query.get_or_404(issue_id)
     issue.status = "resolved"
     issue.resolved_at = utcnow()
     db.session.commit()
+
+    audit_service.record(
+        actor_id=requesting_manager_id,
+        action=actions.ISSUE_RESOLVE,
+        entity_type="TruckIssue",
+        entity_id=issue.id,
+        outcome="success",
+    )
+
     return issue
 
 def list_issues(

@@ -35,6 +35,8 @@ class NotificationLogSchema(Schema):
     recipient = fields.Str(dump_only=True)
     channel = fields.Str(dump_only=True)
     status = fields.Str(dump_only=True)
+    provider = fields.Str(dump_only=True, allow_none=True)
+    error = fields.Str(dump_only=True, allow_none=True)
     sent_at = fields.DateTime(dump_only=True)
 
 issue_create_schema = TruckIssueCreateSchema()
